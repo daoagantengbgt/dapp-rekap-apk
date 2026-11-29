@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">dapp.id</string>
+    <string name="title_activity_main">dapp.id</string>
+    <string name="package_name">id.dapp.rekap</string>
+    <string name="custom_url_scheme">id.dapp.rekap</string>
+</resources>

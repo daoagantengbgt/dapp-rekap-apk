@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>dapp.id — Rekap Bukti Transfer</title>
+<link rel="icon" href="favicon.ico" type="image/x-icon" />
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+:root{--bg:#0b1222;--surface:#1e293b;--surface-alt:#273549;--border:#334155;--text:#f8fafc;--muted:#94a3b8;--accent:#38bdf8;--ai:#a855f7;--success:#22c55e;--danger:#ef4444;--warning:#f59e0b;--ease:cubic-bezier(.22,1,.36,1);--glow:rgba(56,189,248,.35)}
+*{box-sizing:border-box;margin:0;padding:0;text-decoration:none!important}
+html{scroll-behavior:smooth}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.45;padding:14px;min-height:100vh;overflow-x:hidden;font-variant-numeric:tabular-nums}
+.container{max-width:760px;margin:0 auto;position:relative;z-index:1}
+
+/* parallax background */
+.fx{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.fx::after{content:"";position:absolute;inset:-40px;background-image:linear-gradient(rgba(148,163,184,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,.06) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:radial-gradient(ellipse at 50% 25%,#000 15%,transparent 72%);mask-image:radial-gradient(ellipse at 50% 25%,#000 15%,transparent 72%);transform:translate3d(calc(var(--px,0)*-10px),calc(var(--sy,0)*-.05px),0)}
+.orb{position:absolute;border-radius:50%;filter:blur(72px);will-change:transform;transform:translate3d(calc(var(--px,0)*var(--d)*1px),calc(var(--py,0)*var(--d)*1px - var(--sy,0)*var(--s)*1px),0);animation:drift 16s ease-in-out infinite alternate}
+.o1{width:340px;height:340px;left:-90px;top:-70px;background:#38bdf8;opacity:.42;--d:28;--s:.14}
+.o2{width:300px;height:300px;right:-100px;top:34%;background:#a855f7;opacity:.3;--d:-40;--s:-.1;animation-delay:-5s}
+.o3{width:280px;height:280px;left:18%;bottom:-130px;background:#22c55e;opacity:.24;--d:52;--s:.26;animation-delay:-9s}
+#topBar{position:fixed;top:0;left:0;right:0;height:3px;z-index:200;opacity:0;transition:opacity .3s;overflow:hidden}
+#topBar.on{opacity:1}
+#topBar::after{content:"";position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(90deg,transparent,var(--accent),var(--ai),transparent);animation:bar 1.2s ease-in-out infinite}
+
+/* header */
+.brand-header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid rgba(51,65,85,.7)}
+.brand-left{display:flex;align-items:center;gap:11px}
+.brand-logo{flex-shrink:0;filter:drop-shadow(0 4px 12px rgba(56,189,248,.3));animation:float 4s ease-in-out infinite;transition:transform .5s var(--ease)}
+.brand-left:hover .brand-logo{transform:rotate(-10deg) scale(1.1)}
+.brand-name{font-size:1.4rem;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.brand-name span{background:linear-gradient(90deg,var(--accent),var(--success));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.subtitle{font-size:.78rem;color:var(--muted);margin-top:3px}
+.brand-pill{font-size:.72rem;font-weight:700;color:var(--accent);background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.3);padding:4px 10px;border-radius:999px;white-space:nowrap}
+.brand-pill::before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--success);animation:blink 1.6s infinite}
+
+/* glass surfaces + spotlight + tilt */
+.ai-box,.card,.upload-zone,.item-card,.empty-box{background:linear-gradient(160deg,rgba(39,53,73,.72),rgba(30,41,59,.72));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:1px solid var(--border);border-radius:14px;position:relative;overflow:hidden;transition:transform .35s var(--ease),border-color .3s,box-shadow .35s}
+.card::before,.item-card::before,.upload-zone::before{content:"";position:absolute;inset:0;background:radial-gradient(240px circle at var(--mx,50%) var(--my,0%),rgba(56,189,248,.15),transparent 62%);opacity:0;transition:opacity .3s;pointer-events:none}
+.card:hover::before,.item-card:hover::before,.upload-zone:hover::before{opacity:1}
+.ai-box{padding:12px;margin-bottom:14px}
+.ai-box-header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:.82rem;font-weight:600}
+.ai-status{font-size:.75rem;color:var(--muted);text-align:right;transition:color .3s}
+.ai-status.ready{color:var(--success)}
+.ai-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.ai-row input,.ai-row select,.input-box{background:rgba(11,18,34,.7);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:.85rem;transition:border-color .2s,box-shadow .25s}
+.ai-row input{flex:1 1 200px;min-width:0}
+.ai-row input:focus,.ai-row select:focus,.input-box:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px rgba(56,189,248,.16)}
+.checkbox-row{display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--muted);cursor:pointer}
+.checkbox-row input{accent-color:var(--accent)}
+
+.summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.card{padding:14px;transform:perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+.card:hover{border-color:rgba(56,189,248,.5);box-shadow:0 18px 40px -20px var(--glow)}
+.card-label{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.total-value,.count-value{font-size:1.4rem;font-weight:800;margin-top:4px;word-break:break-word;display:inline-block}
+.total-value{background:linear-gradient(90deg,#22c55e,#38bdf8);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.count-value{color:var(--accent)}
+.bump{animation:bump .45s var(--ease)}
+
+.upload-zone{border:2px dashed var(--border);padding:20px 14px;text-align:center;cursor:pointer;margin-bottom:12px;transform:perspective(700px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+.upload-zone:hover,.upload-zone.dragover{border-color:var(--accent)}
+.upload-zone.dragover{box-shadow:0 0 0 6px rgba(56,189,248,.12),0 0 44px -6px var(--glow)}
+.upload-zone p{margin-top:4px;font-size:.82rem;color:var(--muted)}
+.upload-ico{display:block;width:44px;height:44px;margin:0 auto 8px;color:var(--accent);animation:float 3s ease-in-out infinite}
+.upload-zone:hover .upload-ico,.upload-zone.dragover .upload-ico{animation-duration:.9s}
+input[type=file]{display:none}
+
+/* buttons */
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+button{position:relative;overflow:hidden;isolation:isolate;background:var(--surface-alt);color:var(--text);border:1px solid var(--border);padding:8px 12px;border-radius:9px;font-size:.82rem;font-weight:600;cursor:pointer;transition:transform .2s var(--ease),box-shadow .25s,border-color .2s,background .2s}
+button:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 8px 20px -8px var(--glow)}
+button:active{transform:translateY(0) scale(.95)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:linear-gradient(135deg,#38bdf8,#22d3ee 55%,#22c55e);color:#0b1222;border-color:transparent}
+button.primary::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);transform:translateX(-120%);animation:sweep 3.4s ease-in-out infinite;pointer-events:none}
+button.ai-btn{background:rgba(168,85,247,.18);color:#d8b4fe;border-color:var(--ai)}
+button.ai-btn:hover{box-shadow:0 8px 20px -8px rgba(168,85,247,.65);border-color:var(--ai)}
+button.danger{color:var(--danger)}
+button.danger:hover{background:rgba(239,68,68,.12);border-color:var(--danger);box-shadow:0 8px 20px -8px rgba(239,68,68,.5)}
+button.danger-solid{background:var(--danger);color:#fff;border-color:var(--danger)}
+button.sm{padding:5px 9px;font-size:.76rem}
+.ripple{position:absolute;border-radius:50%;background:currentColor;opacity:.28;transform:scale(0);animation:ripple .6s ease-out forwards;pointer-events:none;z-index:-1}
+
+.status-bar{font-size:.82rem;color:var(--accent);margin-bottom:12px;min-height:18px}
+.item-list{display:flex;flex-direction:column;gap:12px}
+.item-card{padding:12px;display:flex;flex-direction:column;gap:10px}
+.item-card:hover{border-color:rgba(56,189,248,.45);box-shadow:0 16px 36px -22px var(--glow)}
+.item-card.enter{animation:cardIn .55s var(--ease) both;animation-delay:calc(var(--i,0)*70ms)}
+.item-card.leaving{animation:cardOut .23s ease forwards;pointer-events:none}
+.item-card.just-done{animation:doneGlow 1.2s ease-out}
+.item-top{display:flex;gap:12px;align-items:flex-start}
+.thumb-wrap,.thumb{width:64px;height:84px;border-radius:8px;flex-shrink:0}
+.thumb-wrap{position:relative;overflow:hidden;border:1px solid var(--border);cursor:zoom-in;background:var(--bg)}
+.thumb-wrap .thumb{display:block;width:100%;height:100%;object-fit:cover;transition:transform .45s var(--ease),filter .3s}
+.thumb-wrap:hover .thumb{transform:scale(1.14)}
+.thumb:not(img){display:flex;align-items:center;justify-content:center;font-size:.75rem;color:var(--muted);border:1px solid var(--border);background:var(--bg)}
+.is-loading .thumb-wrap .thumb{filter:saturate(.5) brightness(.75)}
+.is-loading .thumb-wrap::after{content:"";position:absolute;left:0;right:0;top:-34px;height:34px;background:linear-gradient(to bottom,transparent,rgba(56,189,248,.65),transparent);animation:scan 1.5s ease-in-out infinite}
+.item-meta{flex:1;min-width:0}
+.item-header-row{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px}
+.file-name{font-size:.78rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.72rem;font-weight:600;flex-shrink:0}
+.badge-ok{background:rgba(34,197,94,.15);color:var(--success)}
+.badge-ai{background:rgba(168,85,247,.2);color:#d8b4fe}
+.badge-warn{background:rgba(245,158,11,.15);color:var(--warning)}
+.badge-load{background:rgba(56,189,248,.15);color:var(--accent)}
+.badge-load::before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:currentColor;animation:blink 1s infinite}
+.just-done .badge{animation:pop .55s var(--ease)}
+.item-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.item-inputs{display:grid;grid-template-columns:1fr 1.3fr;gap:8px}
+@media(max-width:440px){.item-inputs{grid-template-columns:1fr}}
+.field-group label{display:block;font-size:.72rem;color:var(--muted);margin-bottom:3px}
+.input-box{width:100%;font-size:.95rem}
+.input-nominal{font-weight:700;font-size:1.05rem;color:var(--success)}
+
+/* skeleton shimmer */
+.is-loading .input-box{color:transparent!important;-webkit-text-fill-color:transparent;pointer-events:none;border-color:transparent;background:linear-gradient(100deg,#111b30 30%,#2a3a55 50%,#111b30 70%);background-size:200% 100%;animation:shimmer 1.3s linear infinite}
+.is-loading .file-name{border-radius:6px;color:transparent;background:linear-gradient(100deg,#1a2740 30%,#2a3a55 50%,#1a2740 70%);background-size:200% 100%;animation:shimmer 1.3s linear infinite}
+.raw-text{display:none;padding:8px;background:var(--bg);border-radius:6px;font-family:monospace;font-size:.74rem;color:var(--muted);white-space:pre-wrap;max-height:110px;overflow-y:auto}
+.empty-box{text-align:center;color:var(--muted);padding:28px 16px;font-size:.9rem}
+.empty-box::before{content:"🧾";display:block;font-size:2rem;margin-bottom:6px;animation:float 3.5s ease-in-out infinite}
+.brand-footer{text-align:center;font-size:.75rem;color:var(--muted);margin-top:22px;padding-top:12px;border-top:1px solid rgba(51,65,85,.5)}
+.brand-footer strong{color:var(--text)}.brand-footer span{color:var(--accent)}
+
+/* modals */
+.modal{display:none;position:fixed;inset:0;background:rgba(3,7,18,.82);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);justify-content:center;align-items:center;z-index:100;padding:16px}
+.modal.active{display:flex;animation:fade .25s ease}
+.modal img{max-width:100%;max-height:90vh;border-radius:10px}
+.modal.active img,.modal.active .confirm-card{animation:zoomIn .38s var(--ease)}
+.confirm-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;max-width:380px;width:100%;box-shadow:0 24px 48px rgba(0,0,0,.55)}
+.confirm-card h3{font-size:1.05rem;margin-bottom:8px}
+.confirm-card p{font-size:.86rem;color:var(--muted);margin-bottom:18px}
+.confirm-actions{display:flex;justify-content:flex-end;gap:8px}
+
+.rise{animation:rise .75s var(--ease) both;animation-delay:calc(var(--i,0)*80ms)}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+@keyframes cardIn{from{opacity:0;transform:translateY(22px) scale(.96)}}
+@keyframes cardOut{to{opacity:0;transform:translateX(40px) scale(.94)}}
+@keyframes shimmer{to{background-position:-200% 0}}
+@keyframes scan{from{top:-34px}to{top:100%}}
+@keyframes bar{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+@keyframes sweep{0%,55%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+@keyframes ripple{to{transform:scale(1);opacity:0}}
+@keyframes drift{to{translate:34px -44px}}
+@keyframes float{50%{translate:0 -4px}}
+@keyframes blink{50%{opacity:.25}}
+@keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+@keyframes bump{40%{transform:scale(1.12)}}
+@keyframes doneGlow{0%{box-shadow:0 0 0 0 rgba(34,197,94,.6)}100%{box-shadow:0 0 0 14px rgba(34,197,94,0)}}
+@keyframes fade{from{opacity:0}}
+@keyframes zoomIn{from{opacity:0;transform:scale(.9) translateY(10px)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div id="topBar"></div>
+<div class="fx" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i></div>
+
+<div class="container">
+  <header class="brand-header">
+    <div class="brand-left">
+      <svg class="brand-logo" width="42" height="42" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Logo dapp.id">
+        <defs><linearGradient id="dappGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#22c55e"/></linearGradient></defs>
+        <rect x="1.5" y="1.5" width="37" height="37" rx="10" fill="#1e293b" stroke="url(#dappGrad)" stroke-width="2.2"/>
+        <path d="M23.5 9.5V27.5M23.5 21.5C23.5 24.8137 20.8137 27.5 17.5 27.5C14.1863 27.5 11.5 24.8137 11.5 21.5C11.5 18.1863 14.1863 15.5 17.5 15.5C20.8137 15.5 23.5 18.1863 23.5 21.5Z" stroke="#f8fafc" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="29.5" cy="12.5" r="3.5" fill="#22c55e"/>
+      </svg>
+      <div><div class="brand-name">dapp<span>.id</span></div><p class="subtitle">Rekap Bukti Transfer • Hybrid OCR + AI</p></div>
+    </div>
+    <span class="brand-pill">Tools Lokal</span>
+  </header>
+
+  <div class="ai-box">
+    <div class="ai-box-header"><span>Koneksi Gemini Vision AI</span><span class="ai-status" id="aiStatus">Belum terhubung</span></div>
+    <div class="ai-row">
+      <input type="password" id="apiKeyInput" placeholder="Tempel API Key (AIza... atau AQ....)" oninput="saveApiKey()" />
+      <select id="modelSelect" onchange="saveApiKey()">
+        <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+        <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
+      </select>
+      <button type="button" onclick="toggleKeyVisibility()">Lihat</button>
+      <button type="button" class="ai-btn" onclick="testApiKey()">Tes Key</button>
+    </div>
+    <label class="checkbox-row"><input type="checkbox" id="autoAiFallback" checked /><span>Otomatis gunakan AI jika Tesseract gagal membaca nominal</span></label>
+  </div>
+
+  <div class="summary-grid">
+    <div class="card"><div class="card-label">Total Nominal</div><div class="total-value" id="grandTotal">Rp 0</div></div>
+    <div class="card"><div class="card-label">Jumlah Bukti</div><div class="count-value" id="itemCount">0 foto</div></div>
+  </div>
+
+  <div class="upload-zone" id="dropZone">
+    <svg class="upload-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5m0 0l-4 4m4-4l4 4"/><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>
+    <strong>Klik untuk pilih foto bukti transfer</strong>
+    <p>Mendukung banyak foto sekaligus (screenshot m-banking maupun foto struk)</p>
+    <input type="file" id="fileInput" multiple accept="image/*" />
+  </div>
+
+  <div class="toolbar">
+    <button class="primary" onclick="copyTotal()" id="btnCopy">Salin Total</button>
+    <button onclick="exportCSV()">Download CSV</button>
+    <button onclick="addManualRow()">+ Tambah Manual</button>
+    <button class="danger" onclick="clearAll()">Hapus Semua</button>
+  </div>
+
+  <div class="status-bar" id="statusBar"></div>
+  <div class="item-list" id="resultList"><div class="empty-box">Belum ada bukti transfer yang diunggah.</div></div>
+
+  <footer class="brand-footer"><strong>dapp<span>.id</span></strong> • Kalkulator Rekap Bukti Transfer Lokal</footer>
+</div>
+
+<div class="modal" id="imgModal" onclick="this.classList.remove('active')"><img id="modalImg" src="" alt="Preview Bukti Transfer" /></div>
+
+<div class="modal" id="exitModal" onclick="if(event.target===this)stayOnPage()">
+  <div class="confirm-card">
+    <h3>Keluar dari dapp.id?</h3>
+    <p id="exitMessage">Data bukti transfer yang belum diunduh ke CSV akan hilang jika kamu keluar.</p>
+    <div class="confirm-actions">
+      <button type="button" class="primary" onclick="stayOnPage()">Tetap di Sini</button>
+      <button type="button" class="danger-solid" onclick="confirmExit()">Ya, Keluar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let items = [], ocrWorker = null;
+const seen = new Set(), prev = new Map();
+
+// ---------- Back guard ----------
+let guardActive = false, allowExit = false;
+function activateBackGuard(){ if (guardActive || allowExit) return; history.pushState({rekapGuard:true}, '', location.href); guardActive = true; }
+['click','touchstart','keydown'].forEach(e => document.addEventListener(e, activateBackGuard, {passive:true}));
+window.addEventListener('popstate', () => {
+  if (allowExit) return;
+  guardActive = false;
+  $('#exitMessage').textContent = items.length ? `Masih ada ${items.length} data bukti transfer di halaman dapp.id ini. Yakin ingin keluar?` : 'Apakah kamu yakin ingin keluar dari halaman rekap transfer dapp.id?';
+  $('#exitModal').classList.add('active');
+});
+function stayOnPage(){ $('#exitModal').classList.remove('active'); activateBackGuard(); }
+function confirmExit(){ allowExit = true; $('#exitModal').classList.remove('active'); history.back(); }
+window.addEventListener('beforeunload', e => { if (!allowExit && items.length) { e.preventDefault(); e.returnValue = ''; } });
+
+// ---------- Elemen & pengaturan ----------
+const dropZone = $('#dropZone'), fileInput = $('#fileInput'), statusBar = $('#statusBar'), resultList = $('#resultList'),
+      apiKeyInput = $('#apiKeyInput'), modelSelect = $('#modelSelect'), aiStatus = $('#aiStatus');
+
+function loadSavedSettings(){
+  try {
+    apiKeyInput.value = localStorage.getItem('gemini_transfer_key') || '';
+    modelSelect.value = localStorage.getItem('gemini_transfer_model') || 'gemini-3.8-flash';
+  } catch (e) {}
+  updateAiStatus();
+}
+function saveApiKey(){
+  try { localStorage.setItem('gemini_transfer_key', apiKeyInput.value.trim()); localStorage.setItem('gemini_transfer_model', modelSelect.value); } catch (e) {}
+  updateAiStatus();
+}
+function updateAiStatus(){
+  const key = apiKeyInput.value.trim();
+  const ok = (key.startsWith('AIza') || key.startsWith('AQ.')) && key.length > 20;
+  aiStatus.textContent = ok ? 'API Key Siap' : key ? 'Format Key tidak dikenal' : 'Belum terhubung (Hanya Tesseract)';
+  aiStatus.classList.toggle('ready', ok);
+}
+function toggleKeyVisibility(){ apiKeyInput.type = apiKeyInput.type === 'password' ? 'text' : 'password'; }
+
+async function callGeminiEndpoint(apiKey, model, parts, useJson = true){
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const body = { contents: [{role:'user', parts}], generationConfig: {temperature: 0.1} };
+  if (useJson) body.generationConfig.responseMimeType = 'application/json';
+  let lastErr = '';
+  for (let t = 0; t < 2; t++) {
+    const res = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+    const data = await res.json();
+    if (res.ok) return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    lastErr = data?.error?.message || `HTTP ${res.status}`;
+  }
+  throw new Error(lastErr);
+}
+
+async function testApiKey(){
+  const apiKey = apiKeyInput.value.trim();
+  if (!apiKey) { alert('Tempel API Key terlebih dahulu.'); return; }
+  aiStatus.textContent = 'Menguji...'; aiStatus.classList.remove('ready');
+  statusBar.textContent = 'Menguji koneksi ke server Gemini AI...';
+  try {
+    await callGeminiEndpoint(apiKey, modelSelect.value, [{text:'Balas: OK'}], false);
+    aiStatus.textContent = 'API Key Aktif'; aiStatus.classList.add('ready');
+    statusBar.textContent = `Berhasil terhubung ke ${modelSelect.value}.`;
+  } catch (err) {
+    aiStatus.textContent = 'Gagal terhubung';
+    statusBar.textContent = `Gagal terhubung: ${err.message}`;
+  }
+}
+loadSavedSettings();
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('dragover'); if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files); });
+fileInput.addEventListener('change', e => { if (e.target.files.length) handleFiles(e.target.files); fileInput.value = ''; });
+
+// ---------- Gambar & OCR ----------
+async function getWorker(){
+  if (!ocrWorker) { statusBar.textContent = 'Memuat mesin OCR Tesseract.js (sekali di awal)...'; ocrWorker = await Tesseract.createWorker('eng'); }
+  return ocrWorker;
+}
+const fileToDataUrl = f => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+const loadImg = u => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = u; });
+
+async function rotateImage(url, deg){
+  if (deg % 360 === 0) return url;
+  const img = await loadImg(url), swap = deg % 180 !== 0, c = document.createElement('canvas');
+  c.width = swap ? img.height : img.width; c.height = swap ? img.width : img.height;
+  const x = c.getContext('2d');
+  x.translate(c.width / 2, c.height / 2); x.rotate(deg * Math.PI / 180); x.drawImage(img, -img.width / 2, -img.height / 2);
+  return c.toDataURL('image/jpeg', 0.92);
+}
+async function scaled(url, max, gray, type, q){
+  const img = await loadImg(url), m = Math.max(img.width, img.height), s = m > max ? max / m : 1, c = document.createElement('canvas');
+  c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
+  if (gray) {
+    const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
+    for (let i = 0; i < a.length; i += 4) a[i] = a[i+1] = a[i+2] = 0.299*a[i] + 0.587*a[i+1] + 0.114*a[i+2];
+    x.putImageData(d, 0, 0);
+  }
+  return c.toDataURL(type, q);
+}
+const resizeForAi = u => scaled(u, 1024, false, 'image/jpeg', 0.82);
+const preprocessForTesseract = u => scaled(u, 1600, true, 'image/png');
+
+function parseRupiahNumber(raw){
+  let s = raw.trim().replace(/\.?-$/, '').replace(/[,.][0-9]{2}$/, '');
+  return parseInt(s.replace(/[^0-9]/g, ''), 10) || 0;
+}
+function parseReceiptText(text){
+  const upper = text.toUpperCase();
+  const banks = ['BCA','BRIMO','BRI','MANDIRI','LIVIN','BNI','BSI','SEABANK','JAGO','DANA','GOPAY','OVO','SHOPEEPAY','QRIS','PERMATA','CIMB'];
+  const bank = banks.find(b => upper.includes(b)) || 'Transfer';
+  const pos = ['nominal','jumlah','total','transfer','bayar','berhasil','sukses','kirim'];
+  const neg = ['admin','biaya','saldo','ref','referensi','rekening','rek'];
+  const cand = [];
+  for (const line of text.split('\n').map(l => l.trim()).filter(Boolean)) {
+    const lower = line.toLowerCase(), isNeg = neg.some(k => lower.includes(k)), hasPos = pos.some(k => lower.includes(k));
+    const rp = /(?:rp|idr)\.?\s*([0-9]{1,3}(?:[.,][0-9]{3})+(?:[.,][0-9]{2})?|[0-9]{4,9})/gi;
+    let m;
+    while ((m = rp.exec(line)) !== null) {
+      const val = parseRupiahNumber(m[1]);
+      if (val >= 1000 && val <= 1e9) cand.push({val, score: 12 + (hasPos ? 10 : 0) - (isNeg ? 25 : 0)});
+    }
+    const nr = /\b([0-9]{1,3}(?:[.,][0-9]{3})+)(?:[.,][0-9]{2})?\b/g;
+    while ((m = nr.exec(line)) !== null) {
+      const val = parseRupiahNumber(m[0]);
+      if (val >= 1000 && val <= 1e9) cand.push({val, score: 5 + (hasPos ? 12 : 0) - (isNeg ? 25 : 0)});
+    }
+  }
+  if (!cand.length) return {bank, amount: 0};
+  cand.sort((a, b) => b.score - a.score || b.val - a.val);
+  return {bank, amount: cand[0].score > 0 ? cand[0].val : 0};
+}
+
+async function scanWithTesseract(item, autoRotate = true){
+  const worker = await getWorker();
+  let lastText = '', last = {bank:'Transfer', amount:0};
+  for (const deg of (autoRotate ? [0, 90, 270] : [0])) {
+    const rotated = await rotateImage(item.currentUrl, deg);
+    const { data: { text } } = await worker.recognize(await preprocessForTesseract(rotated));
+    lastText = text; last = parseReceiptText(text);
+    if (last.amount > 0) { item.currentUrl = rotated; break; }
+  }
+  item.bank = last.bank; item.amount = last.amount;
+  item.rawText = `[Tesseract]\n${lastText}`;
+  item.status = last.amount > 0 ? 'ok' : 'warn';
+}
+
+async function scanWithGemini(item){
+  const apiKey = apiKeyInput.value.trim();
+  if (!apiKey) { alert('Masukkan API Key terlebih dahulu di kotak atas.'); return; }
+  item.status = 'loading'; renderList();
+  statusBar.textContent = `Mengirim ${item.name} ke Gemini Vision AI...`;
+  const base64 = (await resizeForAi(item.currentUrl)).split(',')[1];
+  const models = [modelSelect.value, 'gemini-3.8-flash'].filter((v, i, a) => a.indexOf(v) === i);
+  const prompt = `Kamu adalah pembaca bukti transfer bank dan e-wallet Indonesia. Baca gambar ini (walaupun posisinya miring, terbalik, atau berupa foto layar HP lain). Ekstrak nama bank/layanan pengirim dan nominal utama yang ditransfer (bukan nomor rekening, bukan nomor referensi, dan bukan biaya admin). Balas HANYA JSON valid: {"bank": "NamaBank", "nominal": 150000}. Jika tidak terbaca, isi nominal dengan 0.`;
+  let ok = false, lastError = '';
+  for (const model of models) {
+    try {
+      const reply = await callGeminiEndpoint(apiKey, model, [{text: prompt}, {inlineData: {mimeType:'image/jpeg', data: base64}}], true);
+      const clean = reply.replace(/```json|```/g, '').trim(), parsed = JSON.parse(clean);
+      const nominal = parseInt(String(parsed.nominal || 0).replace(/[^0-9]/g, ''), 10) || 0;
+      item.bank = parsed.bank || item.bank || 'Transfer'; item.amount = nominal;
+      item.rawText = `[Gemini AI - ${model}]\n${clean}\n\n${item.rawText}`;
+      item.status = nominal > 0 ? 'ai' : 'warn';
+      ok = true; break;
+    } catch (err) { lastError = err.message || String(err); }
+  }
+  if (!ok) { item.status = 'warn'; item.rawText = `[Error AI]: ${lastError}\n\n${item.rawText}`; statusBar.textContent = `Gagal memanggil AI: ${lastError}`; }
+  else statusBar.textContent = `Selesai membaca ${item.name} dengan Gemini AI.`;
+  renderList();
+}
+
+async function hitungHashFile(file){
+  const h = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function handleFiles(fileList){
+  const files = Array.from(fileList);
+  const useAutoAi = $('#autoAiFallback').checked && apiKeyInput.value.trim().length > 20;
+  let dup = 0;
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    statusBar.textContent = `Memproses foto ${i + 1} dari ${files.length}: ${file.name}...`;
+    const hash = await hitungHashFile(file);
+    if (items.some(x => x.fileHash === hash)) { dup++; continue; }
+    const item = { id: Date.now() + Math.random(), fileHash: hash, name: file.name, currentUrl: await fileToDataUrl(file), bank: 'Memproses...', amount: 0, status: 'loading', rawText: '' };
+    items.push(item); renderList();
+    try {
+      await scanWithTesseract(item, true);
+      if (item.amount === 0 && useAutoAi) await scanWithGemini(item);
+    } catch (err) { item.bank = 'Gagal'; item.status = 'warn'; item.rawText = String(err); }
+  }
+  if (dup) alert(`${dup} foto dilewati karena sudah pernah di-upload sebelumnya!`);
+  renderList();
+  statusBar.textContent = `Selesai memproses ${files.length} foto.`;
+}
+
+async function runAiById(id){ const it = items.find(x => x.id === id); if (it) await scanWithGemini(it); }
+async function rotateManual(id){
+  const it = items.find(x => x.id === id);
+  if (!it || !it.currentUrl) return;
+  it.status = 'loading'; renderList();
+  it.currentUrl = await rotateImage(it.currentUrl, 90);
+  await scanWithTesseract(it, false);
+  renderList();
+}
+function updateItem(id, field, value){
+  const it = items.find(x => x.id === id);
+  if (!it) return;
+  if (field === 'amount') { it.amount = parseInt(String(value).replace(/[^0-9]/g, ''), 10) || 0; it.status = 'ok'; updateSummary(); }
+  else it[field] = value;
+}
+function deleteItem(id){
+  const el = resultList.querySelector(`[data-id="${id}"]`);
+  items = items.filter(x => x.id !== id); updateSummary();
+  if (!el) return renderList();
+  el.classList.add('leaving'); setTimeout(renderList, 230);
+}
+function addManualRow(){ items.push({ id: Date.now() + Math.random(), name: 'Input Manual', currentUrl: '', bank: 'Manual', amount: 0, status: 'ok', rawText: '' }); renderList(); }
+function clearAll(){ if (items.length && !confirm('Hapus semua data bukti transfer?')) return; items = []; statusBar.textContent = ''; renderList(); }
+
+// ---------- Ringkasan (count-up) ----------
+const formatIDR = n => 'Rp ' + n.toLocaleString('id-ID');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function bump(el){ el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+let shown = 0, raf = 0, lastCount = '';
+function updateSummary(){
+  const total = items.reduce((s, i) => s + i.amount, 0), el = $('#grandTotal'), cnt = $('#itemCount');
+  cnt.textContent = `${items.length} foto`;
+  if (cnt.textContent !== lastCount) { lastCount = cnt.textContent; bump(cnt); }
+  cancelAnimationFrame(raf);
+  if (reduce || total === shown) { shown = total; el.textContent = formatIDR(total); return; }
+  const from = shown, t0 = performance.now();
+  bump(el);
+  const step = t => {
+    const k = Math.min(1, (t - t0) / 650);
+    shown = Math.round(from + (total - from) * (1 - Math.pow(1 - k, 3)));
+    el.textContent = formatIDR(shown);
+    if (k < 1) raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+}
+
+function openZoom(id){
+  const it = items.find(x => x.id === id);
+  if (!it || !it.currentUrl) return;
+  $('#modalImg').src = it.currentUrl; $('#imgModal').classList.add('active');
+}
+function toggleRaw(id){ const el = $(`#raw-${CSS.escape(String(id))}`); if (el) el.style.display = el.style.display === 'block' ? 'none' : 'block'; }
+
+function renderList(){
+  updateSummary();
+  $('#topBar').classList.toggle('on', items.some(i => i.status === 'loading'));
+  if (!items.length) { resultList.innerHTML = '<div class="empty-box">Belum ada bukti transfer yang diunggah.</div>'; return; }
+  let n = 0;
+  resultList.innerHTML = items.map(item => {
+    const loading = item.status === 'loading', cls = ['item-card'];
+    let style = '';
+    if (loading) cls.push('is-loading');
+    if (!seen.has(item.id)) { cls.push('enter'); style = ` style="--i:${n++}"`; }
+    else if (prev.get(item.id) === 'loading' && !loading) cls.push('just-done');
+    seen.add(item.id); prev.set(item.id, item.status);
+
+    const badge = { ok: ['badge-ok','Tesseract OK'], ai: ['badge-ai','Gemini AI'], warn: ['badge-warn','Cek Manual'] }[item.status] || ['badge-load','Memindai...'];
+    const thumb = item.currentUrl
+      ? `<div class="thumb-wrap" onclick="openZoom(${item.id})"><img src="${item.currentUrl}" class="thumb" alt="" /></div>`
+      : `<div class="thumb">Manual</div>`;
+    return `
+    <div class="${cls.join(' ')}" data-id="${item.id}"${style}>
+      <div class="item-top">${thumb}
+        <div class="item-meta">
+          <div class="item-header-row"><span class="file-name">${esc(item.name)}</span><span class="badge ${badge[0]}">${badge[1]}</span></div>
+          <div class="item-actions">
+            ${item.currentUrl ? `<button class="sm ai-btn" onclick="runAiById(${item.id})">✨ Baca AI</button><button class="sm" onclick="rotateManual(${item.id})">↻ Putar 90°</button>` : ''}
+            ${item.rawText ? `<button class="sm" onclick="toggleRaw(${item.id})">Log</button>` : ''}
+            <button class="sm danger" onclick="deleteItem(${item.id})">Hapus</button>
+          </div>
+        </div>
+      </div>
+      <div class="item-inputs">
+        <div class="field-group"><label>Bank / Keterangan</label><input class="input-box" value="${esc(item.bank)}" onchange="updateItem(${item.id}, 'bank', this.value)" /></div>
+        <div class="field-group"><label>Nominal Transfer (Rp)</label><input type="number" inputmode="numeric" class="input-box input-nominal" value="${item.amount}" oninput="updateItem(${item.id}, 'amount', this.value)" /></div>
+      </div>
+      <div class="raw-text" id="raw-${item.id}">${esc(item.rawText) || '(Tidak ada log)'}</div>
+    </div>`;
+  }).join('');
+}
+
+function copyTotal(){
+  const total = items.reduce((s, i) => s + i.amount, 0);
+  navigator.clipboard.writeText(String(total)).then(() => {
+    const b = $('#btnCopy'), old = b.textContent;
+    b.textContent = 'Tersalin!'; bump($('#grandTotal'));
+    setTimeout(() => b.textContent = old, 1500);
+  });
+}
+function exportCSV(){
+  if (!items.length) return;
+  const rows = [['No','Nama File','Bank/Keterangan','Nominal']];
+  items.forEach((it, i) => rows.push([i + 1, `"${it.name}"`, `"${it.bank}"`, it.amount]));
+  rows.push(['', '', 'TOTAL', items.reduce((s, i) => s + i.amount, 0)]);
+  const url = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\n')], {type:'text/csv;charset=utf-8;'}));
+  const a = document.createElement('a');
+  a.href = url; a.download = `dapp.id-rekap-transfer-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+}
+
+// ---------- Auto-save IndexedDB ----------
+(function(){
+  const DB = 'DappRekapDB', ST = 'buktiTransfer';
+  const open = () => new Promise((res, rej) => {
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = e => { if (!e.target.result.objectStoreNames.contains(ST)) e.target.result.createObjectStore(ST, {keyPath:'uid'}); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  async function save(){
+    try { const s = (await open()).transaction(ST, 'readwrite').objectStore(ST); s.clear(); items.forEach((it, i) => s.put({...it, uid: i})); } catch (e) {}
+  }
+  async function load(){
+    try {
+      const req = (await open()).transaction(ST, 'readonly').objectStore(ST).getAll();
+      req.onsuccess = () => {
+        const rows = req.result || [];
+        if (rows.length && !items.length) { rows.sort((a, b) => a.uid - b.uid).forEach(({uid, ...d}) => items.push(d)); renderList(); }
+      };
+    } catch (e) {}
+  }
+  load();
+  document.addEventListener('click', () => setTimeout(save, 300));
+  document.addEventListener('change', () => setTimeout(save, 500));
+  setInterval(save, 3000);
+})();
+
+// ---------- Micro-interaction: entrance, parallax, tilt, ripple ----------
+document.querySelectorAll('.container > *').forEach((el, i) => { el.classList.add('rise'); el.style.setProperty('--i', i); });
+document.querySelectorAll('.card, .upload-zone').forEach(el => el.dataset.fx = '');
+
+const root = document.documentElement;
+let tx = 0, ty = 0, px = 0, py = 0, running = false;
+function glide(){
+  px += (tx - px) * 0.08; py += (ty - py) * 0.08;
+  root.style.setProperty('--px', px.toFixed(3)); root.style.setProperty('--py', py.toFixed(3));
+  if (Math.abs(tx - px) > 0.002 || Math.abs(ty - py) > 0.002) requestAnimationFrame(glide); else running = false;
+}
+if (!reduce) {
+  addEventListener('pointermove', e => {
+    tx = e.clientX / innerWidth * 2 - 1; ty = e.clientY / innerHeight * 2 - 1;
+    if (!running) { running = true; requestAnimationFrame(glide); }
+    const el = e.target.closest && e.target.closest('[data-fx], .item-card');
+    if (!el) return;
+    const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    el.style.setProperty('--mx', x + 'px'); el.style.setProperty('--my', y + 'px');
+    if (el.hasAttribute('data-fx') && e.pointerType === 'mouse') {
+      el.style.setProperty('--ry', ((x / r.width - 0.5) * 8).toFixed(2) + 'deg');
+      el.style.setProperty('--rx', ((0.5 - y / r.height) * 8).toFixed(2) + 'deg');
+    }
+  }, {passive:true});
+  document.addEventListener('pointerleave', e => {
+    if (e.target.hasAttribute && e.target.hasAttribute('data-fx')) { e.target.style.removeProperty('--rx'); e.target.style.removeProperty('--ry'); }
+  }, true);
+  addEventListener('scroll', () => root.style.setProperty('--sy', scrollY), {passive:true});
+}
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest && e.target.closest('button');
+  if (!b || reduce) return;
+  const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2, s = document.createElement('span');
+  s.className = 'ripple';
+  s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+  b.appendChild(s); setTimeout(() => s.remove(), 650);
+});
+</script>
+</body>
+</html>
