@@ -12,14 +12,16 @@ jobs:
       - name: Checkout kode
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
 
-      - name: Instal dependensi Capacitor
-        run: npm install
+      - name: Instal dependensi & sinkronisasi Capacitor
+        run: |
+          npm install
+          npx cap sync android
 
       - name: Beri izin gradlew
         run: chmod +x android/gradlew
