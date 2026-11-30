@@ -45,7 +45,7 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
           RELEASE_KEYSTORE_PATH: ${{ github.workspace }}/android/app/release.jks
         run: |
-          echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$RELEASE_KEYSTORE_PATH"
+          echo "$RELEASE_KEYSTORE_BASE64" | tr -d " \n\r" | base64 -d > "$RELEASE_KEYSTORE_PATH"
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease
