@@ -1094,40 +1094,6 @@ window.addEventListener('load', () => {
     setTimeout(() => splash.remove(), 700);
   }, 1500);
 });
-function handleAndroidBack(e) {
-  const modal = $('#imgModal');
-  if (modal && modal.classList.contains('active')) {
-    if (e && e.preventDefault) e.preventDefault();
-    tutupPratinjau();
-    return true;
-  }
-  return false;
-}
-
-// 1. Pencegat resmi Capacitor App Plugin
-(function initCapBack() {
-  const CapApp = window.Capacitor?.Plugins?.App;
-  if (CapApp) {
-    CapApp.addListener('backButton', () => {
-      if (handleAndroidBack()) return;
-      if ($('#exitModal') && $('#exitModal').classList.contains('active')) {
-        stayOnPage();
-        return;
-      }
-      if (!allowExit) {
-        $('#exitMessage').textContent = items.length
-          ? `Masih ada ${items.length} data bukti transfer di halaman dapp.id ini. Yakin ingin keluar?`
-          : 'Apakah kamu yakin ingin keluar dari halaman rekap transfer dapp.id?';
-        $('#exitModal').classList.add('active');
-        return;
-      }
-      CapApp.exitApp();
-    });
-  }
-})();
-
-// 2. Pencegat cadangan event WebView Android
-document.addEventListener('backbutton', handleAndroidBack, false);
 
 </script>
 </body>
