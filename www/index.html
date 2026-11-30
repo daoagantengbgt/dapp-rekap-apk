@@ -510,9 +510,10 @@ const dropZone = $('#dropZone'), fileInput = $('#fileInput'), statusBar = $('#st
    2. TOMBOL BACK (penjaga keluar halaman)
    ========================================================== */
 let guardActive = false, allowExit = false;
+const isCapacitorApp = !!window.Capacitor?.Plugins?.App;
 
 function activateBackGuard() {
-  if (guardActive || allowExit) return;
+  if (isCapacitorApp || guardActive || allowExit) return;
   history.pushState({rekapGuard: true}, '', location.href);
   guardActive = true;
 }
@@ -524,10 +525,10 @@ function tutupPratinjau() {
   document.body.classList.remove('modal-open');
 }
 
-
 window.addEventListener('popstate', () => {
-  if (allowExit) return;
+  if (isCapacitorApp || allowExit) return;
   guardActive = false;
+
 
   // Jika pratinjau foto sedang terbuka, tutup fotonya saja lalu aktifkan lagi penjaga Back
   if ($('#imgModal') && $('#imgModal').classList.contains('active')) {
