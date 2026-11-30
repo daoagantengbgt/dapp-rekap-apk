@@ -7,11 +7,6 @@
 <link rel="icon" href="favicon.ico" type="image/x-icon" />
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
-body.modal-open {
-  overflow: hidden;
-  touch-action: none;
-}
-
 /* ==========================================================
    1. VARIABEL & RESET
    ========================================================== */
@@ -510,10 +505,9 @@ const dropZone = $('#dropZone'), fileInput = $('#fileInput'), statusBar = $('#st
    2. TOMBOL BACK (penjaga keluar halaman)
    ========================================================== */
 let guardActive = false, allowExit = false;
-const isCapacitorApp = !!window.Capacitor?.Plugins?.App;
 
 function activateBackGuard() {
-  if (isCapacitorApp || guardActive || allowExit) return;
+  if (guardActive || allowExit) return;
   history.pushState({rekapGuard: true}, '', location.href);
   guardActive = true;
 }
@@ -522,13 +516,11 @@ function activateBackGuard() {
 function tutupPratinjau() {
   const modal = $('#imgModal');
   if (modal) modal.classList.remove('active');
-  document.body.classList.remove('modal-open');
 }
 
 window.addEventListener('popstate', () => {
-  if (isCapacitorApp || allowExit) return;
+  if (allowExit) return;
   guardActive = false;
-
 
   // Jika pratinjau foto sedang terbuka, tutup fotonya saja lalu aktifkan lagi penjaga Back
   if ($('#imgModal') && $('#imgModal').classList.contains('active')) {
@@ -543,46 +535,8 @@ window.addEventListener('popstate', () => {
   $('#exitModal').classList.add('active');
 });
 
-function stayOnPage() {
-  $('#exitModal').classList.remove('active');
-  activateBackGuard();
-}
-
-function confirmExit() {
-  allowExit = true;
-  $('#exitModal').classList.remove('active');
-  const CapApp = window.Capacitor?.Plugins?.App;
-  if (CapApp) {
-    CapApp.exitApp();
-  } else {
-    history.back();
-  }
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  const CapApp = window.Capacitor?.Plugins?.App;
-  if (CapApp) {
-    CapApp.addListener('backButton', () => {
-      if ($('#imgModal') && $('#imgModal').classList.contains('active')) {
-        tutupPratinjau();
-        return;
-      }
-      if ($('#exitModal') && $('#exitModal').classList.contains('active')) {
-        stayOnPage();
-        return;
-      }
-      if (!allowExit) {
-        $('#exitMessage').textContent = items.length
-          ? `Masih ada ${items.length} data bukti transfer di halaman dapp.id ini. Yakin ingin keluar?`
-          : 'Apakah kamu yakin ingin keluar dari halaman rekap transfer dapp.id?';
-        $('#exitModal').classList.add('active');
-        return;
-      }
-      CapApp.exitApp();
-    });
-  }
-});
-
+function stayOnPage() { $('#exitModal').classList.remove('active'); activateBackGuard(); }
+function confirmExit() { allowExit = true; $('#exitModal').classList.remove('active'); history.back(); }
 
 window.addEventListener('beforeunload', e => {
   if (!allowExit && items.length) { e.preventDefault(); e.returnValue = ''; }
@@ -950,9 +904,7 @@ function openZoom(id) {
   if (!it || !it.currentUrl) return;
   $('#modalImg').src = it.currentUrl;
   $('#imgModal').classList.add('active');
-  document.body.classList.add('modal-open');
 }
-
 function toggleRaw(id) {
   const el = $(`#raw-${CSS.escape(String(id))}`);
   if (el) el.style.display = el.style.display === 'block' ? 'none' : 'block';
@@ -1094,7 +1046,6 @@ window.addEventListener('load', () => {
     setTimeout(() => splash.remove(), 700);
   }, 1500);
 });
-
 </script>
 </body>
 </html>
