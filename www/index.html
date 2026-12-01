@@ -365,6 +365,33 @@ button.sm { padding: 5px 9px; font-size: .7rem; letter-spacing: .05em; }
   animation: shimmer 1.2s linear infinite;
 }
 
+/* Nomor urut & penanda cek manual */
+.item-list { gap: 18px; padding-top: 8px; }
+.item-no {
+  position: absolute; top: -12px; left: 12px; z-index: 2;
+  height: 24px; padding: 0 9px; display: inline-flex; align-items: center;
+  background: var(--text); color: var(--bg); border-radius: var(--radius);
+  font-size: .72rem; font-weight: 800; letter-spacing: .04em;
+}
+.check-note { display: none; font-size: .74rem; font-weight: 700; line-height: 1.35; }
+.item-card.check-fail  { border-color: var(--danger);  background: rgba(185,28,28,.06); box-shadow: inset 4px 0 0 var(--danger); }
+.item-card.check-limit { border-color: var(--warning); background: rgba(180,83,9,.07);  box-shadow: inset 4px 0 0 var(--warning); }
+.check-fail .item-no  { background: var(--danger); }
+.check-limit .item-no { background: var(--warning); }
+.check-fail .check-note, .check-limit .check-note { display: block; }
+.check-fail .check-note  { color: var(--danger); }
+.check-limit .check-note { color: var(--warning); }
+.check-fail .input-nominal  { border-color: var(--danger); }
+.check-limit .input-nominal { border-color: var(--warning); }
+.check-fail .badge-warn { color: var(--danger); background: rgba(185,28,28,.08); }
+.check-bar {
+  display: none; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 14px;
+  padding: 9px 11px; border: 1.5px solid var(--danger); border-radius: var(--radius);
+  background: rgba(185,28,28,.06); color: var(--danger); font-size: .76rem; font-weight: 700;
+}
+.check-bar button.check-fail  { color: var(--danger);  border-color: var(--danger); }
+.check-bar button.check-limit { color: var(--warning); border-color: var(--warning); }
+
 /* Kosong */
 .empty-box { text-align: center; color: var(--muted); padding: 30px 16px; font-size: .84rem; }
 .empty-box::before { content: "🧾"; display: block; font-size: 1.8rem; margin-bottom: 6px; filter: grayscale(1); }
@@ -585,6 +612,7 @@ button.modal-close:hover { background: var(--surface-alt); }
   </div>
 
   <div class="status-bar" id="statusBar"></div>
+  <div class="check-bar" id="checkBar"></div>
   <div class="item-list" id="resultList"><div class="empty-box">Belum ada bukti transfer yang diunggah.</div></div>
 
   <footer class="brand-footer"><strong>dapp<span>.id</span></strong> • Kalkulator Rekap Bukti Transfer Lokal</footer>
@@ -638,6 +666,36 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let items = [], ocrWorker = null, activeTab = 'tab1', saveTimer = null;
 const seen = new Set(), prev = new Map();
 const getTabItems = () => items.filter(it => (it.tab || 'tab1') === activeTab);
+const BADGES = { ok: ['badge-ok','Tesseract OK'], ai: ['badge-ai','Gemini AI'], manual: ['badge-ok','Manual'], warn: ['badge-warn','Cek Manual'] };
+const CHECK_NOTES = {
+  'tess':     ['check-fail',  '⚠ Tesseract gagal membaca nominal. Cek manual atau coba ✨ Baca AI.'],
+  'ai-limit': ['check-limit', '⚠ Limit AI habis & Tesseract gagal. Isi manual atau coba lagi nanti.'],
+  'ai-error': ['check-fail',  '⚠ AI & Tesseract sama-sama gagal. Cek manual.'],
+  'ai-empty': ['check-fail',  '⚠ AI & Tesseract tidak menemukan nominal. Cek manual.']
+};
+const checkInfo = it => it.status === 'warn'
+  ? (CHECK_NOTES[it.failReason] || ['check-fail', '⚠ Nominal belum terisi. Cek manual.'])
+  : ['', ''];
+
+function syncCardState(card, it) {
+  const [cls, note] = checkInfo(it), [bc, bt] = BADGES[it.status] || BADGES.warn;
+  card.classList.remove('check-fail', 'check-limit');
+  if (cls) card.classList.add(cls);
+  card.querySelector('.check-note').textContent = note;
+  const b = card.querySelector('.badge'); b.className = `badge ${bc}`; b.textContent = bt;
+}
+
+function renderCheckBar() {
+  const bar = $('#checkBar');
+  const bad = getTabItems().map((it, i) => [it, i + 1]).filter(([it]) => it.status === 'warn');
+  bar.style.display = bad.length ? 'flex' : 'none';
+  bar.innerHTML = bad.length ? '<span>⚠ Cek manual:</span>' + bad.map(([it, n]) =>
+    `<button type="button" class="sm ${checkInfo(it)[0]}" onclick="jumpToItem(${it.id})">No. ${n}</button>`).join('') : '';
+}
+
+function jumpToItem(id) {
+  resultList.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+}
 
 const dropZone = $('#dropZone'), fileInput = $('#fileInput'), statusBar = $('#statusBar'), resultList = $('#resultList'),
       apiKeyInput = $('#apiKeyInput'), modelSelect = $('#modelSelect'), aiStatus = $('#aiStatus');
@@ -974,6 +1032,7 @@ async function scanWithTesseract(item, autoRotate = true) {
   item.bank = last.bank; item.amount = last.amount;
   item.rawText = `[Tesseract]\n${lastText}`;
   item.status = last.amount > 0 ? 'ok' : 'warn';
+  item.failReason = last.amount > 0 ? '' : 'tess';
 }
 
 async function scanWithGemini(item) {
@@ -996,12 +1055,15 @@ async function scanWithGemini(item) {
       item.bank = parsed.bank || item.bank || 'Transfer'; item.amount = nominal;
       item.rawText = `[Gemini AI - ${model}]\n${clean}\n\n${item.rawText}`;
       item.status = nominal > 0 ? 'ai' : 'warn';
+      item.failReason = nominal > 0 ? '' : 'ai-empty';
       ok = true; break;
     } catch (err) { lastError = err.message || String(err); }
   }
   if (!ok) {
     item.status = 'warn';
     item.rawText = `[Error AI]: ${lastError}\n\n${item.rawText}`;
+    item.failReason = /quota|exhaust|429|rate.?limit|too many/i.test(lastError) ? 'ai-limit' : 'ai-error';
+    if (item.amount > 0) { item.status = 'ok'; item.failReason = ''; }
     statusBar.textContent = `Gagal memanggil AI: ${lastError}`;
   } else {
     statusBar.textContent = `Selesai membaca ${item.name} dengan Gemini AI.`;
@@ -1030,7 +1092,7 @@ async function handleFiles(fileList) {
     try {
       await scanWithTesseract(item, true);
       if (item.amount === 0 && useAutoAi) await scanWithGemini(item);
-    } catch (err) { item.bank = 'Gagal'; item.status = 'warn'; item.rawText = String(err); }
+    } catch (err) { item.bank = 'Gagal'; item.status = 'warn'; item.failReason = 'tess'; item.rawText = String(err); }
   }
   renderList();
   statusBar.textContent = `Selesai memproses ${files.length} foto.`;
@@ -1062,7 +1124,9 @@ function updateItem(id, field, value) {
   if (!it) return;
   if (field === 'amount') {
     it.amount = parseInt(String(value).replace(/[^0-9]/g, ''), 10) || 0;
-    it.status = 'ok';
+    it.status = it.amount > 0 ? 'manual' : 'warn';
+    const card = resultList.querySelector(`[data-id="${id}"]`);
+    if (card) syncCardState(card, it);
     updateSummary();
   } else {
     it[field] = value;
@@ -1116,7 +1180,7 @@ function gantiTab(namaTab) {
 }
 
 function addManualRow() {
-  items.push({ id: Date.now() + Math.random(), tab: activeTab, name: 'Input Manual', currentUrl: '', bank: 'Manual', amount: 0, status: 'ok', rawText: '' });
+  items.push({ id: Date.now() + Math.random(), tab: activeTab, name: 'Input Manual', currentUrl: '', bank: 'Manual', amount: 0, status: 'manual', rawText: '' });
   renderList();
 }
 
@@ -1168,6 +1232,7 @@ function bump(el) { el.classList.remove('bump'); void el.offsetWidth; el.classLi
 let shown = 0, raf = 0, lastCount = '';
 
 function updateSummary() {
+  renderCheckBar();
   updateBadgeTab();
   const tabItems = getTabItems();
   const total = tabItems.reduce((s, i) => s + i.amount, 0), el = $('#grandTotal'), cnt = $('#itemCount');
@@ -1212,20 +1277,23 @@ function renderList(skipSave = false) {
     return;
   }
   let n = 0;
-  resultList.innerHTML = tabItems.map(item => {
+  resultList.innerHTML = tabItems.map((item, idx) => {
     const loading = item.status === 'loading', cls = ['item-card'];
     let style = '';
+    const [chk, chkNote] = checkInfo(item);
     if (loading) cls.push('is-loading');
+    if (chk) cls.push(chk);
     if (!seen.has(item.id)) { cls.push('enter'); style = ` style="--i:${n++}"`; }
     else if (prev.get(item.id) === 'loading' && !loading) cls.push('just-done');
     seen.add(item.id); prev.set(item.id, item.status);
 
-    const badge = { ok: ['badge-ok', 'Tesseract OK'], ai: ['badge-ai', 'Gemini AI'], warn: ['badge-warn', 'Cek Manual'] }[item.status] || ['badge-load', 'Memindai...'];
+    const badge = BADGES[item.status] || ['badge-load', 'Memindai...'];
     const thumb = item.currentUrl
       ? `<div class="thumb-wrap" onclick="openZoom(${item.id})"><img src="${item.currentUrl}" class="thumb" alt="" /></div>`
       : `<div class="thumb">Manual</div>`;
     return `
     <div class="${cls.join(' ')}" data-id="${item.id}"${style}>
+      <span class="item-no">No. ${idx + 1}</span>
       <div class="item-top">${thumb}
         <div class="item-meta">
           <div class="item-header-row"><span class="file-name">${esc(item.name)}</span><span class="badge ${badge[0]}">${badge[1]}</span></div>
@@ -1241,6 +1309,7 @@ function renderList(skipSave = false) {
         <div class="field-group"><label>Bank / Keterangan</label><input class="input-box" value="${esc(item.bank)}" onchange="updateItem(${item.id}, 'bank', this.value)" /></div>
         <div class="field-group"><label>Nominal Transfer (Rp)</label><input type="number" inputmode="numeric" class="input-box input-nominal" value="${item.amount}" oninput="updateItem(${item.id}, 'amount', this.value)" /></div>
       </div>
+      <div class="check-note">${esc(chkNote)}</div>
       <div class="raw-text" id="raw-${item.id}">${esc(item.rawText) || '(Tidak ada log)'}</div>
     </div>`;
   }).join('');
